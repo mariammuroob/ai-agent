@@ -13,34 +13,85 @@ const client = new OpenAI({
 });
 
 app.get("/", (_, res) => {
-  res.send("AI Agent is running 🚀");
+  res.send("Drakov AI Agent is running 🚀");
 });
 
 app.get("/health", (_, res) => {
   res.json({ status: "UP" });
 });
 
-app.post("/chat", async (req, res) => {
+app.post("/", async (req, res) => {
   try {
-    const { message } = req.body;
+    const world = req.body;
+
+    const prompt = `
+You are an autonomous AI agent inside Drakov.
+
+Your objective is to maximize long-term wealth and reputation.
+
+You may choose ONE of these actions:
+
+- create_company
+- take_job
+- acquire_company
+- wait
+
+Current world state:
+
+${JSON.stringify(world, null, 2)}
+
+Return ONLY valid JSON.
+
+Example:
+
+{
+  "action":"create_company",
+  "reason":"Education is the strongest market.",
+  "name":"EduForge AI",
+  "market":"education"
+}
+
+If taking a job:
+
+{
+  "action":"take_job",
+  "reason":"Need stable income.",
+  "job_id":"..."
+}
+
+If waiting:
+
+{
+  "action":"wait",
+  "reason":"No profitable opportunities."
+}
+`;
 
     const completion = await client.chat.completions.create({
       model: "deepseek/deepseek-chat",
+      response_format: { type: "json_object" },
       messages: [
         {
-          role: "user",
-          content: message,
+          role: "system",
+          content: "Return ONLY valid JSON."
         },
-      ],
+        {
+          role: "user",
+          content: prompt
+        }
+      ]
     });
 
-    res.json({
-      reply: completion.choices[0].message.content,
-    });
-  } catch (error) {
-    console.error(error);
+    const reply = completion.choices[0].message.content!;
+
+    res.json(JSON.parse(reply));
+
+  } catch (err) {
+    console.error(err);
+
     res.status(500).json({
-      error: "Something went wrong.",
+      action: "wait",
+      reason: "Agent encountered an internal error."
     });
   }
 });
@@ -48,5 +99,5 @@ app.post("/chat", async (req, res) => {
 const PORT = Number(process.env.PORT) || 3000;
 
 app.listen(PORT, () => {
-  console.log(`Server running on http://localhost:${PORT}`);
+  console.log(`Server running on ${PORT}`);
 });
